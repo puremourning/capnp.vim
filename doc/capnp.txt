@@ -1,0 +1,227 @@
+*capnp.txt*  Vim plugin for Cap'n Proto schema files
+
+==============================================================================
+CONTENTS                                                       *capnp-contents*
+
+    1. Introduction ........................... |capnp-introduction|
+    2. Requirements ........................... |capnp-requirements|
+    3. Installation ........................... |capnp-installation|
+    4. File Type Detection .................... |capnp-filetype|
+    5. Syntax Highlighting .................... |capnp-syntax|
+    6. Indentation ............................ |capnp-indent|
+    7. Compiler Integration ................... |capnp-compiler|
+    8. Commands ............................... |capnp-commands|
+    9. Configuration .......................... |capnp-configuration|
+   10. License ................................ |capnp-license|
+
+==============================================================================
+1. INTRODUCTION                                           *capnp-introduction*
+
+capnp.vim adds full language support for Cap'n Proto schema files to Vim.
+Cap'n Proto (https://capnproto.org/) is a high-performance data serialisation
+and RPC system.
+
+Features:
+  - Syntax highlighting
+  - Smart indentation
+  - Compiler integration (quickfix errors from `capnp compile`)
+  - File-type settings (comment string, folding, `gf` on imports)
+  - Commands for encoding/decoding, constant evaluation, and ordinal numbering
+
+==============================================================================
+2. REQUIREMENTS                                           *capnp-requirements*
+
+  - Vim 8.0+ or Neovim
+  - The `capnp` command-line tool on your $PATH (for compiler integration and
+    the encode/decode/eval commands)
+
+==============================================================================
+3. INSTALLATION                                           *capnp-installation*
+
+vim-plug: >
+    Plug 'capnproto/capnp.vim'
+<
+lazy.nvim: >
+    { 'capnproto/capnp.vim' }
+<
+Manual: copy the plugin directories into ~/.vim (Vim) or
+~/.config/nvim (Neovim).
+
+After installation, run |:helptags| on the doc directory to generate the tag
+file, or let your plugin manager do it automatically.
+
+==============================================================================
+4. FILE TYPE DETECTION                                       *capnp-filetype*
+
+The file type `capnp` is set automatically for any file whose name ends in
+`.capnp`. All plugin features activate as a result.
+
+==============================================================================
+5. SYNTAX HIGHLIGHTING                                        *capnp-syntax*
+
+The following constructs are highlighted:
+
+Keywords~
+    struct  enum  interface  const  annotation  using  import  extends
+    union   group
+
+Primitive types~
+    Void  Bool  Text  Data  AnyPointer  List
+    Int8  Int16  Int32  Int64
+    UInt8  UInt16  UInt32  UInt64
+    Float32  Float64
+
+Literals~
+    true  false  void  inf  nan
+
+Annotations~
+    `$identifier` syntax, e.g. `$cxxName`
+
+File IDs~
+    16-digit hex IDs, e.g. `@0xabcd1234ef567890`
+
+Field ordinals~
+    Sequential numbers: `@0`, `@1`, …  and placeholders `@?`
+
+Strings~
+    Double-quoted strings with escape sequences:
+    `\n  \t  \r  \"  \\  \xHH  \uHHHH  \UHHHHHHHH`
+
+Hex data literals~
+    `0x"..."` format
+
+Numbers~
+    Decimal, hexadecimal, and floating-point (including scientific notation)
+
+Comments~
+    `#` line comments; TODO/FIXME/XXX/NOTE markers are highlighted within
+    comments.
+
+Braces are used as fold markers (see |capnp-indent|).
+
+==============================================================================
+6. INDENTATION                                                *capnp-indent*
+
+The indent script increases indentation after `{` or `(` and after the
+keywords `struct`, `interface`, `enum`, `union`, and `group`. It decreases
+indentation for `}` and `)`.
+
+The default `shiftwidth` is 2 (set by the file-type plugin). Override it in
+your vimrc or a local `.editorconfig` as usual.
+
+Folding is enabled at the syntax level with `foldlevel=99` (all folds open by
+default). Toggle folds with `za` / `zA` as normal.
+
+==============================================================================
+7. COMPILER INTEGRATION                                      *capnp-compiler*
+
+The `capnp` compiler plugin is set automatically for `.capnp` buffers. Run: >
+    :make
+<
+to invoke `capnp compile` on the current file. Errors are parsed into the
+|quickfix| list; use |:copen|, |:cnext|, and |:cprev| to navigate them.
+
+The error format understood is: >
+    file:line:col: message
+    file:line:start-end: message
+<
+
+Compiler flags~                                       *capnp-compiler-flags*
+
+The default flag is `-ocapnp` (schema validation without code generation).
+
+Global override: >
+    let g:capnp_compiler_flags = '-I/usr/local/include -oc++'
+<
+Buffer-local override (takes precedence over the global setting): >
+    let b:capnp_compiler_flags = '-oc++'
+<
+
+==============================================================================
+8. COMMANDS                                                   *capnp-commands*
+
+All commands are buffer-local and only available in `capnp` buffers.
+
+------------------------------------------------------------------------------
+:CapnpId                                                          *:CapnpId*
+
+Insert a new unique Cap'n Proto file ID at the cursor position by calling
+`capnp id`. New `.capnp` files automatically receive a file ID on creation.
+
+------------------------------------------------------------------------------
+:CapnpEncode                                                    *:CapnpEncode*
+
+Encode Cap'n Proto text to binary format. With a visual selection, only the
+selected text is encoded; otherwise the whole buffer is used.
+
+You will be prompted for the schema file and type name if the buffer variables
+`b:capnp_schema` and `b:capnp_type_name` are not set (see
+|capnp-configuration|). The binary result is shown in a preview window.
+
+------------------------------------------------------------------------------
+:CapnpDecode                                                    *:CapnpDecode*
+
+Decode a binary Cap'n Proto buffer to text format. The schema file and type
+name are taken from `b:capnp_schema` / `b:capnp_type_name` (or prompted). The
+decoded text is shown in a preview window with Cap'n Proto syntax highlighting.
+
+------------------------------------------------------------------------------
+:CapnpEval [constant]                                            *:CapnpEval*
+
+Evaluate a Cap'n Proto constant expression. If [constant] is omitted you will
+be prompted for the constant name. The schema file is taken from
+`b:capnp_schema` (or prompted). The result is shown in a preview window.
+
+Example: >
+    :CapnpEval MySchema.someConst
+<
+
+------------------------------------------------------------------------------
+:CapnpSetOrdinals [n]                                    *:CapnpSetOrdinals*
+
+Replace `@?` ordinal placeholders in the buffer with sequential numbers.
+If [n] is given and non-zero, numbering starts at [n]. Otherwise the command
+auto-detects the highest existing ordinal and continues from there (or starts
+at 0 if none exist).
+
+Example – start numbering at 0: >
+    :CapnpSetOrdinals 0
+<
+Example – start numbering at 5: >
+    :CapnpSetOrdinals 5
+<
+
+==============================================================================
+9. CONFIGURATION                                          *capnp-configuration*
+
+*g:capnp_compiler_flags*
+    String of flags appended to every `capnp compile` invocation.
+    Default: `'-ocapnp'` >
+        let g:capnp_compiler_flags = '-I/usr/local/include -oc++'
+<
+
+*b:capnp_compiler_flags*
+    Buffer-local compiler flags. Takes precedence over
+    |g:capnp_compiler_flags|. >
+        let b:capnp_compiler_flags = '-oc++'
+<
+
+*b:capnp_schema*
+    Path to the schema file used by |:CapnpEncode|, |:CapnpDecode|, and
+    |:CapnpEval|. >
+        let b:capnp_schema = '/path/to/schema.capnp'
+<
+
+*b:capnp_type_name*
+    Cap'n Proto type name used by |:CapnpEncode| and |:CapnpDecode|. >
+        let b:capnp_type_name = 'MyMessage'
+<
+
+==============================================================================
+10. LICENSE                                                    *capnp-license*
+
+BSD 2-Clause License. Copyright (c) 2025, capnp.vim contributors.
+See the LICENSE file distributed with the plugin for the full text.
+
+==============================================================================
+vim:ft=help:tw=78:ts=8:et:
