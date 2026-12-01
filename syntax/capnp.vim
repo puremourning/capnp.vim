@@ -56,7 +56,7 @@ syn match capnpEscape /\\U[a-fA-F0-9]\{8\}/ contained
 syn region capnpHexData start=/0x"/ end=/"/
 
 " Comments
-syn match capnpComment /#.*$/ contains=capnpTodo
+syn match capnpComment /#.*$/ contains=capnpTodo,@Spell
 syn keyword capnpTodo TODO FIXME XXX NOTE contained
 
 " Imports
